@@ -85,14 +85,18 @@ rectangle "События системы" {
         + getTime(): double
     }
 
-    class ArrivalEvent #LightGreen {
+    class ArrivalEvent  {
         - request: unique_ptr<Request>
+        - int sourceId ' приход arrival обязывает 
+         запланировать новое появление 
+         нужно знать источник
+
         + handle(engine: SimulationEngine)
         + getType(): EventType
         + getRequest(): unique_ptr<Request>
     }
 
-    class ServiceEndEvent #LightGreen {
+    class ServiceEndEvent  {
         - deviceId: int
         + handle(engine: SimulationEngine)
         + getType(): EventType
@@ -150,11 +154,11 @@ class SimulationEngine {
 
 
 interface Emulator #LightGreen {
-  + emulate(playerId: int, cheatLevel: double, currentTime: double): Payload
+  + emulate(context: EmulatorContext): Payload
 }
 
 class TelemetryEmulator #LightGreen {
-  + emulate(playerId: int, cheatLevel: double, currentTime: double): Payload
+  + emulate(context: EmulatorContext): Payload
 }
 
 TelemetryEmulator ..|> Emulator : реализует
@@ -184,7 +188,7 @@ EmulatorContext <|-- ACContext
 
 Source --> EmulatorContext : хранит ссылку
 
-class Source {
+class Source #LightGreen {
   - scheduler: EventScheduler
   - logger: Logger
   - emulator: Emulator
@@ -196,6 +200,13 @@ class Source {
   + generateRequest(currentTime: double): Request ' Генерация по ИЗ1 и через Emulator
   + generateNextInterval(currentTime: double): double ' просто время след. запуска
 }
+
+note bottom of Source
+Источник, предметная область которого определяется объектами, 
+реализующие интерфейсы Emulator и EmulatorContext
+В методе generateRequest эмулирует, получает Payload, 
+упаковывает его в Request
+end note
 
 Source --> Emulator : использует
 
@@ -230,7 +241,7 @@ class TelemetryData #LightGreen {
 
 TelemetryData ..|> Payload : реализует
 
-class TelemetryAnalyzer {
+class TelemetryAnalyzer #LightGreen {
   - threshold: double
   + analyze(data: TelemetryData): ACAnalysisResult
 }
@@ -253,7 +264,7 @@ class ACAnalysisResult #LightGreen {
 
 BaseAnalysisResult <|.. ACAnalysisResult : реализует
 
-class PlayerProfile {
+class PlayerProfile #LightGreen {
   - playerId: int
   - PlayerState : PlayerState
   - sessionStartTime: double
@@ -266,7 +277,7 @@ class PlayerProfile {
   + getStatus(): PlayerState ' NORMAL, WARNING, BANNED
 }
 
-class PlayerProfileStore {
+class PlayerProfileStore #LightGreen {
  - profiles: Map<int, PlayerProfile>  ' Map<int, PlayerProfile> 
   
   + getOrCreateProfile(playerId: int): PlayerProfile
@@ -289,7 +300,7 @@ class RingBuffer #LightGreen {
   + findOldest(): Request
 }
 
-note right of RingBuffer
+note bottom of RingBuffer
   Хранит заявки в кольцевом буфере.
   findOldest() ищет заявку с минимальным
   generationTime для реализации Д10О3
@@ -358,7 +369,7 @@ note top of AntiCheatHandler
   Описывает куда складывать результаты анализа реквестов
 end note
 
-class EventScheduler {
+class EventScheduler #LightGreen {
   - eventQueue: priority_queue<unique_ptr<Event>>
   - logger: Logger
 

@@ -1,26 +1,117 @@
-// main.cpp (или метод инициализации SimulationEngine)
+// main.cpp
 #include <iostream>
 #include <vector>
-#include <memory>
+#include <functional>
+#include <cmath>
 
+#include "Config.hpp"
+#include "SimulationEngine.hpp"
+#include "Statistics.hpp"
 #include "Source.hpp"
+#include "Device.hpp"
+#include "RingBuffer.hpp"
+#include "DispatcherPlacement.hpp"
+#include "DispatcherSelection.hpp"
+#include "EventScheduler.hpp"
+#include "anticheat/AntiCheatHandler.hpp"
+#include "anticheat/TelemetryAnalyzer.hpp"
+#include "anticheat/PlayerProfileStore.hpp"
 #include "anticheat/TelemetryEmulator.hpp"
 #include "anticheat/ACContext.hpp"
+#include "Logger/LogSystem.hpp"
+
+int probeN(SimulationEngine& engine, Logger& logger) {
+    const double T_ALPHA = 1.643;
+    const double DELTA = 0.1;
+
+    double N = 100.0; 
+    double p_prev = 0.0;
+    const int MAX_ITERATIONS = 10;
+
+    logger.turnAutoLog(false);
+    std::cout << "=== Starting N probing (пристрелка) ===\n";
+
+    for (int iter = 0; iter < MAX_ITERATIONS; ++iter) {
+        Statistics::getInstance().reset();
+        engine.setMaxRequests(static_cast<int>(N));
+
+        engine.run();
+
+        double p_curr = Statistics::getInstance().getRejectionProbability();
+
+        std::cout << "Iter " << iter << ": N=" << static_cast<int>(N)
+            << ", p_rej=" << p_curr << "\n";
+
+        if (iter > 0 && std::abs(p_prev - p_curr) < 0.1 * p_prev) {
+            std::cout << "Convergence achieved!\n";
+            break;
+        }
+
+        if (p_curr > 1e-9) {
+            N = (T_ALPHA * T_ALPHA * (1.0 - p_curr)) / (p_curr * DELTA * DELTA);
+        }
+        else {
+            N *= 10.0;
+            std::cout << "p is 0. Increasing N x10.\n";
+        }
+
+        p_prev = p_curr;
+    }
+
+    logger.turnAutoLog(true);
+    std::cout << "=== Probing finished. Final N = " << static_cast<int>(N) << " ===\n\n";
+
+    return static_cast<int>(N);
+}
 
 int main() {
-    TelemetryEmulator globalEmulator;
+    setlocale(LC_ALL, "");
+    try {
+        Config& config = Config::getInstance();
 
-    ACContext legitPlayerCtx(1, 0.1, 0.0);    // Ќормис (10% подозрительности)
-    ACContext susPlayerCtx(2, 0.5, 0.0);      // ѕодозрительный (50%)
-    ACContext cheaterCtx(3, 0.95, 0.0);       // „итер (95%)
+        config.loadFromFile("config.txt");
 
-    // 3. —оздаем источники (игроков). 
-    // lambda = 10.0 означает в среднем 10 за€вок в единицу времени (тикрейт)
-    Source player1(1, 10.0, globalEmulator, legitPlayerCtx);
-    Source player2(2, 10.0, globalEmulator, susPlayerCtx);
-    Source player3(3, 10.0, globalEmulator, cheaterCtx);
+        Logger logger;
+        EventScheduler scheduler(logger);
+        RingBuffer buffer(config.getBufferSize());
 
+        TelemetryEmulator emulator;
+        TelemetryAnalyzer analyzer;
+        PlayerProfileStore store;
+        AntiCheatHandler handler(analyzer, store, logger);
 
+        int globalRequestIdCounter = 1;
 
-    return 0;
+        std::vector<Source> sources;
+        std::vector<ACContext> contexts;
+        std::vector<Device> devices;
+
+        config.populateSimulation(sources, contexts, devices, emulator, scheduler, handler, logger, globalRequestIdCounter);
+
+        std::vector<std::reference_wrapper<Source>> sourceRefs(sources.begin(), sources.end());
+        std::vector<std::reference_wrapper<Device>> deviceRefs(devices.begin(), devices.end());
+
+        DispatcherPlacement dp(scheduler, logger, buffer, deviceRefs);
+        DispatcherSelection dv(scheduler, logger, buffer, deviceRefs);
+
+        SimulationEngine engine(scheduler, logger, dp, dv, sourceRefs, deviceRefs, config.getMaxSimTime(), globalRequestIdCounter);
+
+        int finalN = probeN(engine, logger);
+        //int finalN = 1700;
+
+        logger.turnAutoLog(false);
+
+        Statistics::getInstance().reset();
+        engine.setMaxRequests(finalN);
+
+        std::cout << "Starting final simulation (N=" << finalN << ")...\n";
+        engine.run();
+        std::cout << "Simulation completed.\n";
+
+        return 0;
+    }
+    catch (const std::exception& e) {
+        std::cerr << "Error: " << e.what() << "\n";
+        return 1;
+    }
 }

@@ -66,6 +66,22 @@ public:
         return isEmpty() ? nullptr : slots_[readPointer_].get();
     }
 
+    std::string getSnapshot() const {
+        std::string snapshot = "Buffer[" + std::to_string(count_) + "/" + std::to_string(capacity_) + "]: ";
+        if (count_ == 0) {
+            snapshot += "Empty";
+            return snapshot;
+        }
+
+        int current = readPointer_;
+        for (int i = 0; i < count_; ++i) {
+            if (i > 0) snapshot += ", ";
+            snapshot += "Req(" + std::to_string(slots_[current]->getId()) + ")";
+            current = (current + 1) % capacity_;
+        }
+        return snapshot;
+    }
+
 private:
     void next(std::size_t& i) const { i = (i + 1) % capacity_; }
 

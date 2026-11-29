@@ -3,70 +3,73 @@ skinparam sequenceMessageAlign center
 skinparam responseMessageBelowArrow true
 skinparam sequenceArrowThickness 2
 
-control "Календарь Событий\n(Триггеры)" as Engine
-participant "Диспетчер Постановки (ДП)" as DP
-participant "Кольцевой Буфер\n(Ring Buffer)" as Buffer
-participant "Диспетчер Выбора (ДВ)" as DV
-participant "Прибор (Device)" as Device
+participant "Источник (Source)\nИгровой клиент" as Source
+control "Календарь Событий\n(Engine)" as Engine
+participant "Диспетчер Постановки\n(ДП)\nМодуль приёма телеметрии" as DP
+participant "Кольцевой Буфер\n(Buffer)" as Buffer
+participant "Диспетчер Выбора\n(ДВ)\nПланировщик потоков" as DV
+participant "Приборы (Device)\nВычислительные потоки" as Device
 
-== Событие №1: Поступление заявки (ARRIVAL) ==
-Engine -> DP: Триггер: Сгенерирована новая заявка\n(Закон **ИЗ1**)
+== Фаза 1: Поступление заявки (ИЗ1, ИБ) ==
+Source -> Engine: generateRequest()
+activate Engine
+Engine -> DP: handleNewRequest(req)
 activate DP
 
-DP -> Device: Поиск свободного прибора\n(Закон **Д2П1**: перебор с П1)
-activate Device
-Device --> DP: Ответ: Статус прибора
+DP -> Device: findFreeDevice()
+note right: Д2П1: поиск с прибора №1,\nзатем №2 и т.д.
+Device --> DP: device | null
 
-alt Прибор свободен (HappyFlow)
-    DP -> Device: Назначить заявку сразу на П1
-    Device --> DP: Ответ: Принято
-    Device -> Device: Начало обслуживания (**ПЗ1**)
-    deactivate Device
-    
-else Все приборы заняты (Идем в буфер)
-    deactivate Device
-    
-    DP -> Buffer: Попытка записи заявки\n(Закон **Д10З1**: по указателю writePtr)
-    activate Buffer
-    Buffer --> DP: Ответ: Статус буфера
-    
-    alt Буфер полон (Срабатывает **Д10О3**)
-        note right of Buffer
-          Отказ самой старой в буфере
-        end note
-        DP -> Buffer: Найти заявку с минимальным\nвременем генерации
-        Buffer --> DP: Ответ: Найдена заявка Old
-        DP -> Buffer: Удалить заявку Old (Отказ)
-        Buffer --> DP: Ответ: Удалено
-        DP -> Buffer: Записать новую заявку
-        Buffer --> DP: Ответ: Успешно записано
-        
-    else В буфере есть свободное место
-        DP -> Buffer: Записать новую заявку\n(writePtr сдвигается)
-        Buffer --> DP: Ответ: Успешно записано
+alt есть свободный прибор
+    DP -> Device: start(req)
+    Device --> DP: время окончания (ПЗ1)
+    DP --> Engine: scheduleFinish(deviceId, время окончания)
+else все приборы заняты
+    DP -> Buffer: write(req)
+    note right: Д10З1: запись с ячейки,\nследующей за последней занятой
+    alt буфер полон
+        Buffer -> Buffer: findOldest()\n(минимальный таймстамп)
+        Buffer --> DP: rejected_req (Д10О3)
+        note right: Старая заявка удалена,\nновая записана на её место
+        DP --> Engine: registerRejection(rejected_req)
+        note right: Отказ учтён в статистике,\nзаявка покидает систему
+    else есть свободная ячейка
+        Buffer --> DP: ok
     end
-    deactivate Buffer
 end
+
+DP --> Engine: заявка обработана
 deactivate DP
 
-== Событие №2: Освобождение прибора (SERVICE_END) ==
-Engine -> Device: Триггер: Завершение обработки\n(Закон **ПЗ1**)
-activate Device
-Device -> DV: Сигнал: Прибор П1 освободился
-deactivate Device
+Engine --> Source: scheduleNext()
+deactivate Engine
 
+note over Source, Device: ... Проходит время. Приборы заняты ...
+
+== Фаза 2: Освобождение прибора и выборка из буфера ==
+Device -> Device: завершить анализ
+note right: Выход из системы:\nагрегация в профиль игрока\nили сигнал тревоги
+Device -> Engine: notifyFinish(deviceId, req)
+activate Engine
+Engine -> Engine: registerExit(req)\n(статистика: время пребывания)
+
+Engine -> DV: handleDeviceFree(deviceId)
 activate DV
-DV -> Buffer: Запрос следующей заявки\n(Закон **Д2Б3**: с readPtr по кольцу)
-activate Buffer
-Buffer --> DV: Ответ: Возврат заявки Next
-deactivate Buffer
 
-DV -> Device: Назначить заявку Next на П1\n(Закон **Д2П1**)
-activate Device
-Device --> DV: Ответ: Принято
+DV -> Buffer: readNext()
+note right: Д2Б3: поиск с ячейки,\nследующей за последней изъятой
+
+alt буфер не пуст
+    Buffer --> DV: next_req
+    DV -> Device: start(next_req)
+    Device --> DV: время окончания (ПЗ1)
+    DV --> Engine: scheduleFinish(deviceId, время окончания)
+else буфер пуст
+    Buffer --> DV: null
+    DV --> Engine: прибор остаётся свободным
+end
+
 deactivate DV
-
-Device -> Device: Начало обслуживания\n(Генерация времени по **ПЗ1**)
-deactivate Device
+deactivate Engine
 
 @enduml

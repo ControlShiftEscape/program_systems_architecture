@@ -124,28 +124,41 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="anticheat\PlayerProfile.cpp" />
+    <ClCompile Include="Event.cpp" />
     <ClCompile Include="main.cpp" />
-    <ClCompile Include="SimulationEngine.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="anticheat\ACAnalysisResult.hpp" />
     <ClInclude Include="anticheat\ACContext.hpp" />
+    <ClInclude Include="anticheat\AntiCheatHandler.hpp" />
     <ClInclude Include="anticheat\PlayerProfile.hpp" />
+    <ClInclude Include="anticheat\PlayerProfileStore.hpp" />
     <ClInclude Include="anticheat\PlayerState.h" />
+    <ClInclude Include="anticheat\TelemetryAnalyzer.hpp" />
     <ClInclude Include="anticheat\TelemetryData.hpp" />
     <ClInclude Include="anticheat\TelemetryEmulator.hpp" />
     <ClInclude Include="BaseAnalysisResult.hpp" />
+    <ClInclude Include="Config.hpp" />
+    <ClInclude Include="Device.hpp" />
+    <ClInclude Include="DispatcherPlacement.hpp" />
+    <ClInclude Include="DispatcherSelection.hpp" />
     <ClInclude Include="Emulator.hpp" />
     <ClInclude Include="EmulatorContext.hpp" />
     <ClInclude Include="Event.hpp" />
+    <ClInclude Include="EventScheduler.hpp" />
     <ClInclude Include="Logger\LogSystem.hpp" />
     <ClInclude Include="Logger\LogType.hpp" />
     <ClInclude Include="Payload.hpp" />
     <ClInclude Include="Primitives.hpp" />
     <ClInclude Include="Request.hpp" />
+    <ClInclude Include="RequestHandler.hpp" />
     <ClInclude Include="RingBuffer.hpp" />
-    <ClInclude Include="SimulationEngine.h" />
+    <ClInclude Include="SimulationEngine.hpp" />
     <ClInclude Include="Source.hpp" />
+    <ClInclude Include="Statistics.hpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="config.txt" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

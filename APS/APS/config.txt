@@ -1,0 +1,14 @@
+# Общие настройки
+maxSimTime 10000
+bufferSize 5
+maxRequests 1000
+stepByStep false
+
+# Источники (lambda и cheatLevel)
+source 15 0.1
+source 10 0.5
+source 10 0.95
+
+# Приборы (mu)
+device 20
+device 15

@@ -29,19 +29,21 @@ private:
 
 class ArrivalEvent : public Event {
 public:
-    ArrivalEvent(double time, std::unique_ptr<Request> req)
-        : Event(time), request_(std::move(req)) {
+    // ƒќЅј¬»Ћ sourceId: без него Engine не узнает, у какого Source просить следующую за€вку!
+    ArrivalEvent(double time, int sourceId, std::unique_ptr<Request> req)
+        : Event(time), sourceId_(sourceId), request_(std::move(req)) {
     }
 
-    void handle(SimulationEngine& engine) override {
-
-    }
+    // ќбъ€вление есть, реализаци€ будет в .cpp файле, чтобы избежать циклического include
+    void handle(SimulationEngine& engine) override;
 
     EventType getType() const override { return EventType::ARRIVAL; }
 
+    int getSourceId() const { return sourceId_; }
     std::unique_ptr<Request> getRequest() { return std::move(request_); }
 
 private:
+    int sourceId_;
     std::unique_ptr<Request> request_;
 };
 
@@ -51,9 +53,8 @@ public:
         : Event(time), deviceId_(deviceId) {
     }
 
-    void handle(SimulationEngine& engine) override {
-
-    }
+    // ќбъ€вление есть, реализаци€ будет в .cpp файле
+    void handle(SimulationEngine& engine) override;
 
     EventType getType() const override { return EventType::SERVICE_END; }
 
