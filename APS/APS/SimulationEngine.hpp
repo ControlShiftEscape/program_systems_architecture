@@ -84,7 +84,6 @@ public:
     void processArrival(int sourceId, std::unique_ptr<Request> req) {
         logger_.skipLine();
         logger_.logClearString("-----ARRIVAL EVENT-----");
-        // Проверяем, не достигли ли мы лимита времени
         if (currentTime_ >= MAX_SIM_TIME) {
             logger_.log(LogType::EVENT,
                 Log(currentTime_, "Simulation time limit reached. Rejecting arrival from source " +
@@ -96,7 +95,7 @@ public:
             Log(currentTime_, "Request ID=" + std::to_string(req->getId()) +
                 " arrived from Source " + std::to_string(sourceId)));
 
-        // 1. Отдаем заявку Диспетчеру Постановки
+  
         dp_.handleNewRequest(std::move(req), currentTime_);
 
 

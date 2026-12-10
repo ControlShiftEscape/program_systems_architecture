@@ -1,14 +1,28 @@
-# Общие настройки
+# config_low_5dev_15buf.txt
 maxSimTime 10000
-bufferSize 5
-maxRequests 1000
+bufferSize 1
+maxRequests 3000
 stepByStep false
 
-# Источники (lambda и cheatLevel)
-source 15 0.1
-source 10 0.5
-source 10 0.95
+source 6 0.1
+source 6 0.5
+source 6 0.95
+source 6 0.95
+source 6 0.95
+	   
+source 6 0.95
+source 6 0.95
+source 6 0.95
+source 6 0.95
+source 6 0.95
 
-# Приборы (mu)
 device 20
-device 15
+device 20
+device 20
+device 20
+
+deviceCost 55000
+bufferSlotCost 10000
+processedReward 500
+rejectedPenalty 500
+timePenalty 70

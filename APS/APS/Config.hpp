@@ -7,7 +7,6 @@
 #include <sstream>
 #include <iostream>
 
-// Подключаем всё, что нужно для создания объектов
 #include "Source.hpp"
 #include "Device.hpp"
 #include "anticheat/ACContext.hpp"
@@ -37,9 +36,12 @@ public:
     void setStepByStep(bool val) { isStepByStep_ = val; }
     void setMaxTotalRequests(int val) { maxTotalRequests_ = val; }
 
-    // === НОВЫЕ МЕТОДЫ ===
+    double getTotalLambda() const {
+        double sum = 0.0;
+        for (double l : sourceLambdas_) sum += l;
+        return sum;
+    }
 
-    // 1. Читает файл и заполняет настройки
     void loadFromFile(const std::string& filename) {
         std::ifstream file(filename);
         if (!file.is_open()) {
@@ -49,7 +51,7 @@ public:
 
         std::string line;
         while (std::getline(file, line)) {
-            if (line.empty() || line[0] == '#') continue; // Пропускаем комментарии
+            if (line.empty() || line[0] == '#') continue;
 
             std::istringstream iss(line);
             std::string key;
@@ -73,10 +75,14 @@ public:
                 iss >> mu;
                 deviceMus_.push_back(mu);
             }
+            else if (key == "deviceCost") iss >> deviceCost_;
+            else if (key == "bufferSlotCost") iss >> bufferSlotCost_;
+            else if (key == "processedReward") iss >> processedReward_;
+            else if (key == "rejectedPenalty") iss >> rejectedPenalty_;
+            else if (key == "timePenalty") iss >> timePenalty_;
         }
     }
 
-    // 2. Заполняет векторы объектов на основе прочитанных данных
     void populateSimulation(
         std::vector<Source>& sources,
         std::vector<ACContext>& contexts,
@@ -87,23 +93,22 @@ public:
         Logger& logger,
         int& requestIdCounter
     ) {
-        // Очищаем на всякий случай
         sources.clear(); contexts.clear(); devices.clear();
 
         contexts.reserve(sourceLambdas_.size());
         sources.reserve(sourceLambdas_.size());
         devices.reserve(deviceMus_.size());
 
-        // Создаем контексты и источники
         for (size_t i = 0; i < sourceLambdas_.size(); ++i) {
             contexts.emplace_back(static_cast<int>(i) + 1, sourceCheats_[i], 0.0);
             sources.emplace_back(static_cast<int>(i) + 1, sourceLambdas_[i], emulator, contexts.back(), requestIdCounter);
         }
 
-        // Создаем приборы
         for (size_t i = 0; i < deviceMus_.size(); ++i) {
             devices.emplace_back(static_cast<int>(i) + 1, deviceMus_[i], scheduler, handler, logger);
         }
+
+
     }
 
     void reset() {
@@ -114,7 +119,21 @@ public:
         sourceLambdas_.clear();
         sourceCheats_.clear();
         deviceMus_.clear();
+
+        deviceCost_ = 55000.0;
+        bufferSlotCost_ = 10000.0;
+        processedReward_ = 500.0;
+        rejectedPenalty_ = 500.0;
+        timePenalty_ = 2.0;
     }
+
+    double getDeviceCost() const { return deviceCost_; }
+    double getBufferSlotCost() const { return bufferSlotCost_; }
+    double getProcessedReward() const { return processedReward_; }
+    double getRejectedPenalty() const { return rejectedPenalty_; }
+    double getTimePenalty() const { return timePenalty_; }
+
+    int getNumDevices() const { return static_cast<int>(deviceMus_.size()); }
 
 private:
     Config() = default;
@@ -124,7 +143,12 @@ private:
     int maxTotalRequests_ = 100;
     bool isStepByStep_ = false;
 
-    // Временные хранилища для парсинга
+    double deviceCost_ = 55000.0;
+    double bufferSlotCost_ = 10000.0;
+    double processedReward_ = 500.0;
+    double rejectedPenalty_ = 500.0;
+    double timePenalty_ = 2.0;
+
     std::vector<double> sourceLambdas_;
     std::vector<double> sourceCheats_;
     std::vector<double> deviceMus_;

@@ -64,6 +64,81 @@ public:
         return total > 0 ? (double)rejected / total : 0.0;
     }
 
+    int getTotalRequests() const {
+        int total = 0;
+        for (const auto& pair : sourceData_) {
+            total += pair.second.totalRequests;
+        }
+        return total;
+    }
+
+    int getTotalRejected() const {
+        int rejected = 0;
+        for (const auto& pair : sourceData_) {
+            rejected += pair.second.rejectedRequests;
+        }
+        return rejected;
+    }
+
+    double getTotalStayTime() const {
+        double totalStay = 0.0;
+        for (const auto& pair : sourceData_) {
+            totalStay += pair.second.sumStay;
+        }
+        return totalStay;
+    }
+
+    double getAverageStayTime() const {
+        int total = getTotalRequests();
+        return total > 0 ? getTotalStayTime() / total : 0.0;
+    }
+
+    double getAverageDeviceUtilization(double totalSimTime) const {
+        if (deviceWorkTime_.empty() || totalSimTime <= 0.0) return 0.0;
+
+        double totalWork = 0.0;
+        for (const auto& pair : deviceWorkTime_) {
+            totalWork += pair.second;
+        }
+
+        return totalWork / (deviceWorkTime_.size() * totalSimTime);
+    }
+
+    double calculateCost(
+        int numDevices,
+        int bufferSize,
+        double deviceCost,
+        double bufferSlotCost,
+        double timePenalty
+    ) const {
+        double infrastructure = numDevices * deviceCost + bufferSize * bufferSlotCost;
+        double avgStayTime = getAverageStayTime();
+        double timeCost = avgStayTime * getTotalRequests() * timePenalty;
+
+        return infrastructure + timeCost;
+    }
+
+    // Выводит сводную таблицу со средними показателями для отчёта
+    void printSummary(int numDevices, int bufferSize, double lambda,
+        double deviceCost, double bufferSlotCost, double timePenalty) const {
+        double p_rej = getRejectionProbability();
+        double t_stay = getAverageStayTime();
+        double k_isp = getAverageDeviceUtilization(10000.0); // передай реальное время симуляции
+        double totalCost = calculateCost(numDevices, bufferSize, deviceCost, bufferSlotCost, timePenalty);
+
+        std::cout << "\n=== Summary for Report ===\n";
+        std::cout << std::fixed << std::setprecision(3);
+        std::cout << "Clients: " << sourceData_.size() << "\n";
+        std::cout << "Specialists: " << numDevices << "\n";
+        std::cout << "Buffer: " << bufferSize << "\n";
+        std::cout << "Lambda: " << lambda << "\n";
+        std::cout << "Utilization (K_исп): " << k_isp << "\n";
+        std::cout << "P_rej: " << p_rej << "\n";
+        std::cout << "T_stay: " << t_stay << "\n";
+        std::cout << "Total cost: " << totalCost << " у.е.\n";
+        std::cout << "=========================\n";
+    }
+
 private:
     Statistics() = default;
 
@@ -123,8 +198,8 @@ private:
                 << std::setw(10) << tStay
                 << std::setw(10) << tBuff
                 << std::setw(10) << tServ
-                << std::setw(10) << dBuff
-                << std::setw(10) << dServ << "\n";
+                << std::setprecision(6) << std::setw(10) << dBuff
+                << std::setw(10) << std::setprecision(6) << dServ << "\n" << std::setprecision(2);
         }
     }
 

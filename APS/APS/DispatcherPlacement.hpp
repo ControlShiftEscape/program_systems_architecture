@@ -34,8 +34,8 @@ public:
     void handleNewRequest(std::unique_ptr<Request> req, double currentTime) {
 
         
-        // Ищем ПЕРВЫЙ свободный прибор. 
-        // Благодаря сортировке, он автоматически будет самым быстрым (Д2П1 с приоритетом).
+        // ищем ПЕРВЫЙ свободный прибор. 
+        // благодаря сортировке, он автоматически будет самым быстрым (Д2П1 с приоритетом).
         for (auto& deviceRef : devices_) {
             Device& device = deviceRef.get();
             if (device.isFree()) {
@@ -51,7 +51,7 @@ public:
             }
         }
 
-        // Если цикл завершился, значит все приборы заняты.
+        // есл цикл завершился, значит все приборы заняты.
         int reqId = req->getId();
 
         auto rejectedReq = buffer_.write(std::move(req));

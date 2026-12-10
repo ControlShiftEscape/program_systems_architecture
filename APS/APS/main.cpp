@@ -24,7 +24,7 @@ int probeN(SimulationEngine& engine, Logger& logger) {
     const double T_ALPHA = 1.643;
     const double DELTA = 0.1;
 
-    double N = 100.0; 
+    double N = 100.0;
     double p_prev = 0.0;
     const int MAX_ITERATIONS = 10;
 
@@ -96,10 +96,10 @@ int main() {
 
         SimulationEngine engine(scheduler, logger, dp, dv, sourceRefs, deviceRefs, config.getMaxSimTime(), globalRequestIdCounter);
 
-        int finalN = probeN(engine, logger);
-        //int finalN = 1700;
+        //int finalN = probeN(engine, logger);
+        int finalN = 3000;
 
-        logger.turnAutoLog(false);
+        logger.turnAutoLog(true);
 
         Statistics::getInstance().reset();
         engine.setMaxRequests(finalN);
@@ -107,6 +107,36 @@ int main() {
         std::cout << "Starting final simulation (N=" << finalN << ")...\n";
         engine.run();
         std::cout << "Simulation completed.\n";
+
+        // === Ёкономический анализ ===
+        int numDevices = config.getNumDevices();
+        int bufferSize = config.getBufferSize();
+
+        double p_rej = Statistics::getInstance().getRejectionProbability();
+        double t_stay = Statistics::getInstance().getAverageStayTime();
+
+        // ƒл€ K_исп нужно врем€ симул€ции - берЄм из Engine (добавь геттер если нет)
+        // double k_isp = Statistics::getInstance().getAverageDeviceUtilization(engine.getTotalSimTime());
+        // ѕока используем приближение или добавь метод getTotalSimTime() в Engine
+
+        double totalCost = Statistics::getInstance().calculateCost(
+            numDevices,
+            bufferSize,
+            config.getDeviceCost(),
+            config.getBufferSlotCost(),
+            config.getTimePenalty()
+        );
+
+
+
+        std::cout << "\n=== Economic Analysis ===\n";
+        std::cout << "Devices: " << numDevices << "\n";
+        std::cout << "Buffer size: " << bufferSize << "\n";
+        std::cout << "p_rej: " << p_rej << "\n";
+        std::cout << "T_stay: " << t_stay << "\n";
+        // std::cout << "K_исп: " << k_isp << "\n";
+        std::cout << "Total cost: " << totalCost << " у.е.\n";
+
 
         return 0;
     }
